@@ -1,5 +1,5 @@
-from analisis_modal_3d.structures.element import Element
-from analisis_modal_3d.structures.node import Node
+from .element import Element
+from .node import Node
 
 
 class Structure:
@@ -76,7 +76,7 @@ class Structure:
                 raise ValueError(f"Invalid DOF name: {dof}")
 
         # Store constraint indices for this node
-        node_index = self.nodes.index(node)
+        node_index = node.id
         constrained_indices = [self.dof_map[dof] for dof in constrained_dofs]
         self.constraints[node_index] = constrained_indices
 

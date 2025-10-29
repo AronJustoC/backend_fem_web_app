@@ -150,4 +150,4 @@ def plot_deformed_structure(structure, u, scale_factor=1.0, title="Estructura De
     # 10. Configurar cámara y mostrar
     plotter.view_isometric()  # Usar vista isométrica
     plotter.camera.SetParallelProjection(False)  # Asegurar perspectiva
-    plotter.show()
+    return plotter

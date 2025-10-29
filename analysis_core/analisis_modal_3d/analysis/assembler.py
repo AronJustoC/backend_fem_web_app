@@ -1,6 +1,6 @@
 import numpy as np
 
-from analisis_modal_3d.structures.structure import Structure
+from ..structures.structure import Structure
 
 
 def assemble_global_matrices(structure: Structure):
@@ -21,8 +21,8 @@ def assemble_global_matrices(structure: Structure):
             - M (np.ndarray): La matriz de masa global ensamblada.
     """
     num_dofs = structure.num_dofs
-    K = np.zeros((num_dofs, num_dofs))
-    M = np.zeros((num_dofs, num_dofs))
+    K = np.zeros((num_dofs, num_dofs), dtype=np.float64)
+    M = np.zeros((num_dofs, num_dofs), dtype=np.float64)
 
     for element in structure.elements:
         k_global = element.k_global
@@ -52,14 +52,18 @@ def assemble_global_matrices(structure: Structure):
 
     # Aplicar restricciones (Penalty Method)
     # Un valor grande para la penalización
-    penalty_value = 1e12 * np.max(np.abs(K)) # Basado en la rigidez máxima
-    if penalty_value == 0: penalty_value = 1e12 # Evitar cero si K es cero
+    penalty_value = 1e12 * np.max(np.abs(K))  # Basado en la rigidez máxima
+    if penalty_value == 0:
+        penalty_value = 1e12  # Evitar cero si K es cero
 
-    for node_index, local_dofs_constrained in structure.constraints.items():
-        node_obj = structure.nodes[node_index]
+    for node_id, local_dofs_constrained in structure.constraints.items():
+        node_obj = next((n for n in structure.nodes if n.id == node_id), None)
+        if node_obj is None:
+            raise ValueError(f"Node with ID {node_id} not found in structure.")
         for dof_local_index in local_dofs_constrained:
             dof_global_index = node_obj.dofs[dof_local_index]
             K[dof_global_index, dof_global_index] += penalty_value
-            M[dof_global_index, dof_global_index] += penalty_value # También penalizar la masa para evitar problemas numéricos
+            # También penalizar la masa para evitar problemas numéricos
+            M[dof_global_index, dof_global_index] += penalty_value
 
     return K, M

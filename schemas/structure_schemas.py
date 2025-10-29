@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic import BaseModel, Field
 
 
@@ -14,6 +15,8 @@ class Material(BaseModel):
     E: float = Field(..., description="Modulo de Young(elasticidad)")
     nu: float = Field(..., description="Coeficiente de Poisson")
     rho: float = Field(..., description="Densidad del material")
+    G: Optional[float] = Field(None, description="Modulo de cortante")
+
     # Otras propiedades...
 
 
@@ -64,8 +67,8 @@ class StructureInput(BaseModel):
                                     description="lista de elementos de la estructura")
     loads: list[NodalLoad] = Field(
         default_factory=list, description="lista de cargas aplicadas")
-    restraints: dict[int, list[bool]] = Field(
-        default_factory=dict, description="Restricciones del GDL por nodo ({0:[True,True,True,False,False,False]})")
+    restraints: dict[int, list[str]] = Field(
+        default_factory=dict, description="Restricciones del GDL por nodo ({0:[\"ux\", \"uy\", \"uz\"})")
 
 
 # Modelos para resultados

@@ -43,7 +43,7 @@ class Element:
         A = self.section["area"]
         Iy = self.section["Iy"]
         Iz = self.section["Iz"]
-        J = self.section["Ix"]
+        J = self.section["J"]
         L = self.L
 
         # Parametros para la escritura dela matriz

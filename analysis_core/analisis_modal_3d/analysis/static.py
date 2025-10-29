@@ -15,7 +15,7 @@ def static_analysis(K, F):
     print("Iniciando análisis estático...")
     try:
         # Soluciona el sistema de ecuaciones lineales
-        u = np.linalg.solve(K, F)
+        u = np.linalg.solve(K, F).astype(np.float64)
         print("Análisis estático completado exitosamente.")
         return u
     except np.linalg.LinAlgError:
