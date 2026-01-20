@@ -36,9 +36,12 @@ class Structure:
         Returns:
             Node: El objeto Node recién creado.
         """
-        node.dofs = [node.id * 6 + i for i in range(6)]  # Asignar DOFs
+        # Asignar DOFs basados en el índice secuencial (posición en la lista)
+        # Esto evita errores si los IDs no son secuenciales o son muy grandes
+        node_idx = len(self.nodes)
+        node.dofs = [node_idx * 6 + i for i in range(6)]
         self.nodes.append(node)
-        self.num_dofs += 6  # 3 traslaciones + 3 rotaciones
+        self.num_dofs += 6  # 6 grados de libertad por nodo
         return node
 
     def add_element(self, element: Element):
@@ -79,18 +82,22 @@ class Structure:
         node_index = node.id
         constrained_indices = [self.dof_map[dof] for dof in constrained_dofs]
         self.constraints[node_index] = constrained_indices
+        node.is_constrained = True
 
-    def get_global_dof_index(self, node_index: int, local_dof: int) -> int:
-        """Convierte un índice de nodo y un índice de DOF local a un índice de DOF global.
+    def get_global_dof_index(self, node_id: int, local_dof: int) -> int:
+        """Convierte un ID de nodo y un índice de DOF local a un índice de DOF global.
 
         Args:
-            node_index (int): El índice del nodo.
+            node_id (int): El ID del nodo.
             local_dof (int): El índice del grado de libertad local (0-5).
 
         Returns:
-            int: El índice del grado de libertad global.
+            int: El índice del grado de libertad global, o -1 si el nodo no existe.
         """
-        return node_index * 6 + local_dof
+        node = next((n for n in self.nodes if n.id == node_id), None)
+        if node:
+            return node.dofs[local_dof]
+        return -1
 
     def get_constrained_dofs(self) -> list[int]:
         """Obtiene una lista de todos los índices de grados de libertad globales restringidos.
@@ -99,8 +106,9 @@ class Structure:
             list[int]: Una lista ordenada de los índices de grados de libertad restringidos.
         """
         constrained_dofs = []
-        for node_index, local_dofs in self.constraints.items():
+        for node_id, local_dofs in self.constraints.items():
             for local_dof in local_dofs:
-                global_dof = self.get_global_dof_index(node_index, local_dof)
-                constrained_dofs.append(global_dof)
+                global_dof = self.get_global_dof_index(node_id, local_dof)
+                if global_dof != -1:
+                    constrained_dofs.append(global_dof)
         return sorted(list(set(constrained_dofs)))

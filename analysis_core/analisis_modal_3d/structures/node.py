@@ -21,6 +21,7 @@ class Node:
         self.coords = (x, y, z)
         self.dofs = []  # DOFs serán asignados por la clase Structure
         self.mass = 0.0  # Masa puntual inicializada en 0
+        self.is_constrained = False
 
     def __repr__(self):
         return f"Node {self.id} ({self.coords})"

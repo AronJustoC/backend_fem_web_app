@@ -16,6 +16,7 @@ class Material(BaseModel):
     nu: float = Field(..., description="Coeficiente de Poisson")
     rho: float = Field(..., description="Densidad del material")
     G: Optional[float] = Field(None, description="Modulo de cortante")
+    yield_strength: float = Field(250e6, description="Esfuerzo de fluencia (Pa)")
 
     # Otras propiedades...
 
@@ -23,12 +24,12 @@ class Material(BaseModel):
 # Modelo para la seccion
 class Section(BaseModel):
     id: int = Field(..., description="Identificador unico de seccion")
-    area: float = Field(..., description="Area de ka seccion transversal")
-    Iz: float = Field(...,
+    area: float = Field(..., gt=0, description="Area de ka seccion transversal")
+    Iz: float = Field(..., gt=0,
                       description="Momento de inercia alrededor de eje local z")
-    Iy: float = Field(...,
+    Iy: float = Field(..., gt=0,
                       description="Momento de inercia alrededor de eje local y")
-    J: float = Field(...,
+    J: float = Field(..., gt=0,
                      description="Constante torsional")
 
 
@@ -76,8 +77,10 @@ class StructureInput(BaseModel):
 class StaticResults(BaseModel):
     displacements: dict[int, list[float]] = Field(
         ..., description="Desplazamientos por nodo(ID: [ux,uy,uz,rx,ry,rz])")
-    element_forces: dict[int, list[float]
-                         ] = Field(..., description="Fuerzas internas")
+    element_forces: dict[int, dict[str, float]] = Field(..., description="Fuerzas internas en los elementos")
+    reactions: dict[int, list[float]] = Field(
+        ..., description="Reacciones en los apoyos por nodo (ID: [fx,fy,fz,mx,my,mz])")
+    stresses: dict[int, list[float]] = Field(default_factory=dict, description="Esfuerzos de Von Mises por elemento (ID: [sigma_node1, sigma_node2])")
 
 
 class ModalResults(BaseModel):
@@ -88,7 +91,18 @@ class ModalResults(BaseModel):
 
 
 class HarmonicResults(BaseModel):
-    frecuencies_sweep: list[float] = Field(...,
+    frequencies_sweep: list[float] = Field(...,
                                            description="Rango de frecuencias analizadas")
+    # node_id -> [amplitudes para cada frecuencia]
     response_amplitudes: dict[int, list[float]] = Field(
         ..., description="Amplitudes de respuesta por nodo para cada frecuencia")
+
+
+class HarmonicAnalysisRequest(BaseModel):
+    structure: StructureInput
+    freq_start: float = Field(0.1, description="Frecuencia inicial del barrido (Hz)")
+    freq_end: float = Field(100.0, description="Frecuencia final del barrido (Hz)")
+    num_points: int = Field(100, description="Numero de puntos en el barrido")
+    damping_ratio: float = Field(0.05, description="Relación de amortiguamiento (ej, 0.05 para 5%)")
+    is_unbalanced: bool = Field(False, description="Si es una fuerza de desbalance proporcional a w^2")
+    unbalanced_me: float = Field(0.0, description="Producto masa x excentricidad (m*e)")

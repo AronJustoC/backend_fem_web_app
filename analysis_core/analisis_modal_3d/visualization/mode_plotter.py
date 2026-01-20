@@ -1,2 +1,0 @@
-import os
-from analisis_modal_3d.visualization.plotter import animate_mode_shape

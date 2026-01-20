@@ -62,48 +62,68 @@ class Element:
         flex_xz_3 = 4 * E * Iy / L
         flex_xz_4 = 2 * E * Iy / L
 
-        # Llenando la matriz de rigidez local
-        # Matriz de rigidez para una viga 3D, segun manual de SAP2000
-        self.k_local = np.array([
-            [axial, 0, 0, 0, 0, 0, -axial, 0, 0, 0, 0, 0],
-            [0, flex_xy_1, 0, 0, 0, flex_xy_2, 0, -flex_xy_1, 0, 0, 0, flex_xy_2],
-            [0, 0, flex_xz_1, 0, -flex_xz_2, 0, 0,
-                0, -flex_xz_1, 0, -flex_xz_2, 0],
-            [0, 0, 0, torsion, 0, 0, 0, 0, 0, -torsion, 0, 0],
-            [0, 0, -flex_xz_2, 0, flex_xz_3, 0, 0, 0, flex_xz_2, 0, flex_xz_4, 0],
-            [0, flex_xy_2, 0, 0, 0, flex_xy_3, 0, -flex_xy_2, 0, 0, 0, flex_xy_4],
-            [-axial, 0, 0, 0, 0, 0, axial, 0, 0, 0, 0, 0],
-            [0, -flex_xy_1, 0, 0, 0, -flex_xy_2,
-                0, flex_xy_1, 0, 0, 0, -flex_xy_2],
-            [0, 0, -flex_xz_1, 0, flex_xz_2, 0, 0, 0, flex_xz_1, 0, flex_xz_2, 0],
-            [0, 0, 0, -torsion, 0, 0, 0, 0, 0, torsion, 0, 0],
-            [0, 0, -flex_xz_2, 0, flex_xz_4, 0, 0, 0, flex_xz_2, 0, flex_xz_3, 0],
-            [0, flex_xy_2, 0, 0, 0, flex_xy_4, 0, -flex_xy_2, 0, 0, 0, flex_xy_3]
-        ])
+        # Llenando la matriz de rigidez local (Simétrica)
+        self.k_local = np.zeros((12, 12))
+        
+        # Nodo 1
+        self.k_local[0,0] = self.k_local[6,6] = axial
+        self.k_local[0,6] = self.k_local[6,0] = -axial
+        
+        self.k_local[3,3] = self.k_local[9,9] = torsion
+        self.k_local[3,9] = self.k_local[9,3] = -torsion
+        
+        # Flexión XY (Alrededor de Z)
+        self.k_local[1,1] = self.k_local[7,7] = flex_xy_1
+        self.k_local[1,7] = self.k_local[7,1] = -flex_xy_1
+        self.k_local[1,5] = self.k_local[5,1] = flex_xy_2
+        self.k_local[1,11] = self.k_local[11,1] = flex_xy_2
+        self.k_local[5,7] = self.k_local[7,5] = -flex_xy_2
+        self.k_local[7,11] = self.k_local[11,7] = -flex_xy_2
+        self.k_local[5,5] = self.k_local[11,11] = flex_xy_3
+        self.k_local[5,11] = self.k_local[11,5] = flex_xy_4
+
+        # Flexión XZ (Alrededor de Y) - Signos corregidos
+        self.k_local[2,2] = self.k_local[8,8] = flex_xz_1
+        self.k_local[2,8] = self.k_local[8,2] = -flex_xz_1
+        self.k_local[2,4] = self.k_local[4,2] = -flex_xz_2
+        self.k_local[2,10] = self.k_local[10,2] = -flex_xz_2
+        self.k_local[4,8] = self.k_local[8,4] = flex_xz_2
+        self.k_local[8,10] = self.k_local[10,8] = flex_xz_2
+        self.k_local[4,4] = self.k_local[10,10] = flex_xz_3
+        self.k_local[4,10] = self.k_local[10,4] = flex_xz_4
 
     def _compute_transformation_matrix(self):
-        """Calcula la matriz de transformación del elemento y la almacena en self.T."""
+        """Calcula la matriz de transformación del elemento (Coordenadas Globales Y-UP)."""
         p1 = np.array(self.nodes[0].coords)
         p2 = np.array(self.nodes[1].coords)
         dx = p2 - p1
-        L = np.linalg.norm(dx)
+        L = self.L
 
         if L < 1e-9:
             raise ValueError("La longitud del elemento no puede ser cero.")
 
-        l, m, n = dx / L
+        # Eje local x (dirección de la viga)
+        lx, ly, lz = dx / L
+        v_x = np.array([lx, ly, lz])
 
-        if np.isclose(l, 0) and np.isclose(m, 0):
-            R_row1 = np.array([0, 0, 1 if n > 0 else -1])
-            R_row2 = np.array([0, 1, 0])
-            R_row3 = np.array([-1 if n > 0 else 1, 0, 0])
+        # Caso especial: Viga vertical (paralela al eje Y global)
+        # Usamos una pequeña tolerancia para detectar verticalidad
+        if np.isclose(abs(ly), 1.0, atol=1e-6):
+            # Para vigas verticales, definimos el eje local z como el eje Z global
+            v_z = np.array([0, 0, 1])
+            v_y = np.cross(v_z, v_x)
         else:
-            R_row1 = np.array([l, m, n])
-            D = np.sqrt(l**2 + m**2)
-            R_row2 = np.array([-m/D, l/D, 0])
-            R_row3 = np.cross(R_row1, R_row2)
+            # Para vigas no verticales, usamos el eje Y global [0,1,0] como referencia
+            # El eje local z será horizontal (perpendicular al plano formado por v_x y Y)
+            v_up = np.array([0, 1, 0])
+            v_z = np.cross(v_x, v_up)
+            v_z /= np.linalg.norm(v_z)
+            # El eje local y completa el sistema ortonormal
+            v_y = np.cross(v_z, v_x)
 
-        R = np.vstack([R_row1, R_row2, R_row3])
+        # Matriz de rotación R (ejes locales como filas)
+        R = np.vstack([v_x, v_y, v_z])
+        print(f"DEBUG: Element {self.element_id} R matrix:\n{R}")
 
         self.T = np.zeros((12, 12))
         for i in range(4):
@@ -112,6 +132,60 @@ class Element:
     def _compute_global_stiffness(self):
         """Calcula la matriz de rigidez global del elemento y la almacena en self.k_global."""
         self.k_global = self.T.T @ self.k_local @ self.T
+
+    def get_stresses(self, u_global):
+        """Calcula los esfuerzos de Von Mises en los dos extremos del elemento.
+        u_global: Vector de desplazamientos globales (solo los 12 DOFs del elemento).
+        """
+        # Desplazamientos locales u_local = T @ u_global
+        u_local = self.T @ u_global
+        
+        L = self.L
+        E = self.material['E']
+        G = self.material.get('G', E / (2 * (1 + self.material.get('nu', 0.3))))
+        A = self.section['area']
+        Iz = self.section['Iz']
+        Iy = self.section['Iy']
+        J = self.section['J']
+        
+        # Dimensiones para fibras extremas (usar valores por defecto si no existen)
+        h = self.section.get('height', 0.1)
+        b = self.section.get('width', 0.1)
+        
+        y_max = h / 2.0
+        z_max = b / 2.0
+        
+        # Fuerzas internas locales (F = k_local @ u_local)
+        f_local = self.k_local @ u_local
+        
+        stresses = []
+        for i in [0, 6]: # Nodo 1 (i=0) y Nodo 2 (i=6)
+            sgn = 1 if i == 0 else -1
+            # Fuerzas en el extremo (convención de fuerza interna)
+            Fx = -f_local[i] * sgn
+            Fy = f_local[i+1] * sgn
+            Fz = f_local[i+2] * sgn
+            Mx = -f_local[i+3] * sgn
+            My = f_local[i+4] * sgn
+            Mz = f_local[i+5] * sgn
+            
+            # Esfuerzo normal (P/A + My*z/Iy + Mz*y/Iz)
+            sigma_axial = Fx / A
+            sigma_bend_y = abs(My * z_max / Iy)
+            sigma_bend_z = abs(Mz * y_max / Iz)
+            sigma_total = sigma_axial + sigma_bend_y + sigma_bend_z
+            
+            # Esfuerzo cortante (Torsión + Cortante directo simplificado)
+            tau_torsion = abs(Mx * max(y_max, z_max) / J)
+            tau_vy = abs(Fy / A)
+            tau_vz = abs(Fz / A)
+            tau_total = tau_torsion + tau_vy + tau_vz
+            
+            # Von Mises: sqrt(sigma^2 + 3*tau^2)
+            sigma_vm = np.sqrt(sigma_total**2 + 3 * tau_total**2)
+            stresses.append(float(sigma_vm))
+            
+        return stresses
 
     def _compute_local_mass(self):
         """Calcula la matriz de masa local 'lumped' (diagonal).
@@ -142,28 +216,28 @@ class Element:
         """Transforma la matriz de masa local a coordenadas globales."""
         self.m_global = self.T.T @ self.m_local @ self.T
 
-    def get_axial_force(self, global_displacements):
+    @property
+    def dof_indices(self):
+        """Retorna una lista con los índices de los 12 grados de libertad del elemento."""
+        return self.nodes[0].dofs + self.nodes[1].dofs
+
+    def get_internal_forces(self, global_displacements):
         """
-        Calcula la fuerza axial en el elemento a partir de los desplazamientos globales.
+        Calcula las fuerzas internas en el elemento a partir de los desplazamientos globales.
         """
-        # Obtener los grados de libertad globales de los nodos del elemento
         dofs_node1 = self.nodes[0].dofs
         dofs_node2 = self.nodes[1].dofs
 
-        # Extraer los desplazamientos globales de los nodos del elemento
         element_global_displacements = np.zeros(12)
-        for i in range(6):
-            element_global_displacements[i] = global_displacements[dofs_node1[i]]
-            element_global_displacements[i +
-                                         6] = global_displacements[dofs_node2[i]]
+        element_global_displacements[0:6] = global_displacements[dofs_node1]
+        element_global_displacements[6:12] = global_displacements[dofs_node2]
 
-        # Transformar los desplazamientos globales a locales
         element_local_displacements = self.T @ element_global_displacements
-
-        # Calcular las fuerzas locales (f = k_local * u_local)
         local_forces = self.k_local @ element_local_displacements
 
-        # La fuerza axial es la primera componente del vector de fuerzas locales
-        # (fuerza en dirección X local del elemento)
-        axial_force = local_forces[0]
-        return axial_force
+        return {
+            "fx1": local_forces[0], "fy1": local_forces[1], "fz1": local_forces[2],
+            "mx1": local_forces[3], "my1": local_forces[4], "mz1": local_forces[5],
+            "fx2": local_forces[6], "fy2": local_forces[7], "fz2": local_forces[8],
+            "mx2": local_forces[9], "my2": local_forces[10], "mz2": local_forces[11],
+        }
