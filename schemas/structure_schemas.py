@@ -88,6 +88,7 @@ class ModalResults(BaseModel):
                                      description="Frecuencias naturales de vibracion")
     mode_shapes: dict[int, list[list[float]]] = Field(
         ..., description="Modos de vibracion por nodo (ID: [[ux1,uy2,...],[ux2,uy2,...])")
+    mass_participation: Optional[list[list[float]]] = Field(None, description="Porcentaje de participación de masa modal [X, Y, Z] por modo")
 
 
 class HarmonicResults(BaseModel):

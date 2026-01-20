@@ -230,11 +230,12 @@ def run_modal_analysis(structure_data: dict, num_modes: int) -> dict:
         if K_global is None or M_global is None:
             return {"error": "Error al ensamblar las matrices globales."}
 
-        frequencies, modes = modal_analysis(K_global, M_global, num_modes=num_modes)
+        frequencies, modes, mass_participation = modal_analysis(K_global, M_global, structure, num_modes=num_modes)
 
         results = {
             "frequencies": frequencies.tolist(),
             "mode_shapes": {},
+            "mass_participation": mass_participation.tolist()
         }
         for i in range(num_modes):
             mode_shape = modes[:, i]
@@ -272,7 +273,7 @@ def run_harmonic_analysis(request_data: dict) -> dict:
 
         # Calcular amortiguamiento de Rayleigh simplificado
         # Obtenemos la primera frecuencia para calibrar beta (stiffness proportional)
-        freqs, _ = modal_analysis(K_global, M_global, num_modes=1)
+        freqs, _, _ = modal_analysis(K_global, M_global, structure, num_modes=1)
         if len(freqs) > 0 and freqs[0] > 0:
             omega1 = 2 * np.pi * freqs[0]
             beta = 2 * damping_ratio / omega1
